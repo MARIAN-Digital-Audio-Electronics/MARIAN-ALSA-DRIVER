@@ -23,6 +23,8 @@ Since no funny magic is used it should easily work on other systems that support
 Always make sure to have the corresponding firmware installed on the card by checking the PCI revision or looking it up in the Dante Controller.
 
 ## History
+* Version 1.3.2:
+    - Support for newer FPGA releases (32 Bit pass-through)
 * Version 1.3.1:
     - Support for newer FPGA releases (fixing Dante redundancy issues)
     - Fixed potential race condition when driver is removed
