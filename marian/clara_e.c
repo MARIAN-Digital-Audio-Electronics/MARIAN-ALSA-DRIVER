@@ -353,6 +353,10 @@ int clara_e_pcm_prepare(struct snd_pcm_substream *substream)
 			(void *)base_addr);
 	}
 
+	err = dma_ng_wait_idle(chip);
+	if (err < 0)
+		return err;
+
 	LOCK_ACQUIRE(&chip->lock, irq_flags);
 	no_blocks = substream->runtime->period_size /
 		DMA_SAMPLES_PER_BLOCK * DMA_NUM_PERIODS;

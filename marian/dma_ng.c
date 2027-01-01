@@ -15,6 +15,7 @@
  * http://www.gnu.org/licenses/gpl-2.0.html
  */
 
+#include <linux/delay.h>
 #include <linux/irqreturn.h>
 #include "dbg_out.h"
 #include "clara.h"
@@ -92,10 +93,29 @@ static int reset_engine(struct generic_chip *chip)
 		write_reg32_bar0(chip, ADDR_RESET_DMA_ENGINE_REG, 0);
 	}
 
-	PRINT_ERROR("reset_engine: machine not idle after "
-		"reset: 0x%08X\n", val);
 	chip->dma_status = DMA_STATUS_UNKNOWN;
 	return -EIO;
+}
+
+// After a stop the engine needs some time until it can be reset.
+// This sleeps, so do not call it with the chip lock held.
+int dma_ng_wait_idle(struct generic_chip *chip)
+{
+	int retries = 100;
+	int err = 0;
+	__maybe_unused unsigned long irq_flags;
+
+	while (retries-- > 0) {
+		LOCK_ACQUIRE(&chip->lock, irq_flags);
+		err = chip->dma_status == DMA_STATUS_RUNNING ?
+			0 : reset_engine(chip);
+		LOCK_RELEASE(&chip->lock, irq_flags);
+		if (err == 0)
+			return 0;
+		usleep_range(500, 1000);
+	}
+	PRINT_ERROR("dma_ng_wait_idle: machine not idle after reset\n");
+	return err;
 }
 
 int dma_ng_prepare(struct generic_chip *chip, unsigned int channels,

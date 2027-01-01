@@ -32,6 +32,7 @@ int dma_ng_prepare(struct generic_chip *chip, unsigned int channels,
 int dma_ng_start(struct generic_chip *chip);
 int dma_ng_stop(struct generic_chip *chip);
 int dma_ng_disable_interrupts(struct generic_chip *chip);
+int dma_ng_wait_idle(struct generic_chip *chip);
 int dma_ng_disable_channels(struct generic_chip *chip, bool playback);
 
 #endif
