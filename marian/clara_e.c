@@ -228,14 +228,12 @@ int clara_e_pcm_open(struct snd_pcm_substream *substream)
 		generic_clear_dma_buffer(&chip->playback_buf);
 		LOCK_ACQUIRE(&chip->lock, irq_flags);
 		snd_pcm_set_runtime_buffer(substream, &chip->playback_buf);
-		chip->playback_substream = substream;
 		LOCK_RELEASE(&chip->lock, irq_flags);
 	} else {
 		PRINT_DEBUG("pcm_capture_open\n");
 		generic_clear_dma_buffer(&chip->capture_buf);
 		LOCK_ACQUIRE(&chip->lock, irq_flags);
 		snd_pcm_set_runtime_buffer(substream, &chip->capture_buf);
-		chip->capture_substream = substream;
 		LOCK_RELEASE(&chip->lock, irq_flags);
 	}
 	return 0;
@@ -288,7 +286,12 @@ int clara_e_pcm_hw_params(struct snd_pcm_substream *substream,
 	{
 		// this is in number of samples per channel
 		int num_frames = params_buffer_size(hw_params);
-		if (chip->num_buffer_frames != 0 &&
+		bool playback =
+			substream->stream == SNDRV_PCM_STREAM_PLAYBACK;
+		struct snd_pcm_substream *other = playback ?
+			chip->capture_substream : chip->playback_substream;
+		// both directions share the DMA engine and its buffer size
+		if (other != NULL &&
 			chip->num_buffer_frames != num_frames) {
 			LOCK_RELEASE(&chip->lock, irq_flags);
 			PRINT_ERROR("pcm_hw_params: "
@@ -298,6 +301,12 @@ int clara_e_pcm_hw_params(struct snd_pcm_substream *substream,
 
 		}
 		chip->num_buffer_frames = num_frames;
+		// Not in open(): ALSA only calls hw_free() after hw_params(),
+		// so a stream closed unconfigured would never be cleared.
+		if (playback)
+			chip->playback_substream = substream;
+		else
+			chip->capture_substream = substream;
 	}
 	LOCK_RELEASE(&chip->lock, irq_flags);
 	return 0;
