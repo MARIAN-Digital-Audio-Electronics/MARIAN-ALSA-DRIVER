@@ -376,10 +376,30 @@ int clara_e_pcm_prepare(struct snd_pcm_substream *substream)
 	return err;
 }
 
+static int pcm_reset(struct snd_pcm_substream *substream)
+{
+	struct generic_chip *chip = snd_pcm_substream_chip(substream);
+	struct snd_pcm_runtime *runtime = substream->runtime;
+	__maybe_unused unsigned long irq_flags;
+
+	// Both directions share one sample counter. If the other direction
+	// already keeps it running, this stream has to join at its position.
+	LOCK_ACQUIRE(&chip->lock, irq_flags);
+	if (chip->dma_status == DMA_STATUS_RUNNING)
+		runtime->status->hw_ptr =
+			clara_pcm_pointer(substream) % runtime->buffer_size;
+	else
+		runtime->status->hw_ptr = 0;
+	LOCK_RELEASE(&chip->lock, irq_flags);
+	return 0;
+}
+
 int clara_e_pcm_ioctl(struct snd_pcm_substream *substream,
 	unsigned int cmd, void *arg)
 {
 	switch (cmd) {
+	case SNDRV_PCM_IOCTL1_RESET:
+		return pcm_reset(substream);
 	case SNDRV_PCM_IOCTL1_CHANNEL_INFO:
 		return generic_dma_channel_offset(substream, arg,
 			SNDRV_PCM_FMTBIT_S32_LE);
